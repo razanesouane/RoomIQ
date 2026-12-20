@@ -1,6 +1,6 @@
 # RoomIQ
 
-RoomIQ is a polished, responsive campus study-space reservation application with a photographic study-space hero background. Students create accounts, browse rooms managed by an administrator, and reserve spaces for a date and time. Administrators add and remove rooms and view reservations. Accounts, inventory, sessions, and bookings are stored in SQLite.
+RoomIQ is a polished, responsive campus study-space reservation application with a photographic study-space hero background. Students create accounts, browse 12 generated demo rooms, and reserve spaces for a date and time. Administrators can add and remove rooms and view reservations. Accounts, inventory, sessions, and bookings are stored in SQLite.
 
 ## Run locally
 
@@ -19,7 +19,7 @@ On macOS/Linux:
 ROOMIQ_ADMIN_EMAIL="admin@example.edu" npm start
 ```
 
-Register using that same email. Only that configured email receives administrator access. The admin can add the actual rooms your team is authorized to publish. Student accounts can then create dated bookings and cancel their own upcoming bookings.
+Register using that same email. Only that configured email receives administrator access. The database is preloaded with generated demo rooms so booking can be tried immediately. The admin can add or remove room records. Student accounts can create dated bookings and cancel their own upcoming bookings.
 
 ## Features
 
@@ -44,7 +44,7 @@ Register using that same email. Only that configured email receives administrato
 
 The browser frontend in `app.html` is served by the Node.js backend. It uses the local hero image at `assets/study-space.jpg` and calls JSON API routes for authentication, room inventory, and bookings. The API applies permissions and booking conflict checks and stores records in SQLite. See `architecture.mmd`.
 
-This is a functioning standalone reservation application, but it is not connected to AUI's official room inventory, schedules, authentication, or booking system. An administrator must add verified room records. Do not present a reservation made here as an official campus booking. Connecting to AUI requires authorized access to its system or data feed. The built-in login is RoomIQ account login, not AUI single sign-on. The recommendation feature is rule based, not a model API.
+This is a functioning standalone reservation application with generated demo room inventory. It is not connected to AUI's official room inventory, schedules, authentication, or booking system. Demo reservations are not official campus bookings. Connecting to AUI requires authorized access to its system or data feed. The built-in login is RoomIQ account login, not AUI single sign-on. The recommendation feature is rule based, not a model API.
 
 For public deployment, use a Node-capable host, set `ROOMIQ_ADMIN_EMAIL`, and attach persistent storage for the SQLite database. Use HTTPS and maintain backups. GitHub Pages alone cannot run this backend.
 

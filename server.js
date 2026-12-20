@@ -18,6 +18,24 @@ CREATE TABLE IF NOT EXISTS bookings(id TEXT PRIMARY KEY,user_id TEXT NOT NULL RE
 CREATE INDEX IF NOT EXISTS booking_room_date ON bookings(room_id,booking_date,status); CREATE INDEX IF NOT EXISTS booking_user_date ON bookings(user_id,booking_date);`);
 if(adminEmail)db.prepare("UPDATE users SET role='admin' WHERE email=?").run(adminEmail);
 db.prepare('DELETE FROM sessions WHERE expires_at<?').run(Date.now());
+if(db.prepare('SELECT COUNT(*) n FROM rooms').get().n===0){
+ const seed=[
+  ['room-demo-01','Quiet Study Pod A','Demo Learning Commons','Level 1',1,'booth',3,['Single seat','Power outlet','Low noise']],
+  ['room-demo-02','Quiet Study Pod B','Demo Learning Commons','Level 1',1,'booth',3,['Single seat','Power outlet','Low noise']],
+  ['room-demo-03','Window Study Desk 1','Demo Learning Commons','Level 1',1,'desk',3,['Window','Power outlet','Single seat']],
+  ['room-demo-04','Window Study Desk 2','Demo Learning Commons','Level 1',1,'desk',3,['Window','Power outlet','Single seat']],
+  ['room-demo-05','Collaboration Room A','Demo Learning Commons','Level 2',4,'table',2,['Whiteboard','Display','Power outlets']],
+  ['room-demo-06','Collaboration Room B','Demo Learning Commons','Level 2',6,'table',2,['Whiteboard','Display','Power outlets']],
+  ['room-demo-07','Project Room C','Demo Learning Commons','Level 2',8,'table',1,['Large display','Whiteboard','Power outlets']],
+  ['room-demo-08','Reading Nook 1','Demo Learning Commons','Level 1',2,'sofa',3,['Lounge seating','Reading lamp','Quiet area']],
+  ['room-demo-09','Reading Nook 2','Demo Learning Commons','Level 1',2,'sofa',3,['Lounge seating','Reading lamp','Quiet area']],
+  ['room-demo-10','Team Table 1','Demo Student Center','Level 1',4,'table',1,['Round table','Power outlets']],
+  ['room-demo-11','Team Table 2','Demo Student Center','Level 1',4,'table',1,['Round table','Power outlets']],
+  ['room-demo-12','Focus Desk 1','Demo Student Center','Level 2',1,'desk',2,['Individual desk','Power outlet']]
+ ];
+ const add=db.prepare('INSERT INTO rooms(id,name,building,floor,capacity,type,quiet,features,active,created_at) VALUES(?,?,?,?,?,?,?,?,1,?)'),now=new Date().toISOString();
+ for(const r of seed)add.run(...r.slice(0,7),JSON.stringify(r[7]),now);
+}
 const send=(res,status,data)=>{res.writeHead(status,{'content-type':'application/json; charset=utf-8','cache-control':'no-store'});res.end(JSON.stringify(data));};
 const fail=(res,status,error)=>send(res,status,{error});
 function readBody(req){return new Promise((resolve,reject)=>{let s='';req.on('data',c=>{s+=c;if(s.length>1000000){reject(Error('Request too large'));req.destroy();}});req.on('end',()=>{try{resolve(JSON.parse(s||'{}'));}catch{reject(Error('Request body must be valid JSON.'));}});});}
