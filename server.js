@@ -6,6 +6,9 @@ const {DatabaseSync}=require('node:sqlite');
 const {promisify}=require('node:util');
 const scrypt=promisify(crypto.scrypt);
 
+const envPath=path.join(__dirname,'.env');
+if(fs.existsSync(envPath))for(const line of fs.readFileSync(envPath,'utf8').split(/\r?\n/)){const m=/^\s*([A-Za-z_][A-Za-z0-9_]*)\s*=\s*(.*?)\s*$/.exec(line);if(m&&!Object.hasOwn(process.env,m[1])){let v=m[2];if((v.startsWith('"')&&v.endsWith('"'))||(v.startsWith("'")&&v.endsWith("'")))v=v.slice(1,-1);process.env[m[1]]=v;}}
+
 const root=__dirname, dataDir=process.env.ROOMIQ_DATA_DIR||path.join(root,'data');
 const port=Number(process.env.PORT||3000), adminEmail=(process.env.ROOMIQ_ADMIN_EMAIL||'').trim().toLowerCase();
 fs.mkdirSync(dataDir,{recursive:true});
