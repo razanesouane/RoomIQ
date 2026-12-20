@@ -1,0 +1,7 @@
+flowchart LR
+  U[Student] --> UI[Browser UI<br/>HTML + CSS]
+  UI --> JS[Vanilla JavaScript<br/>navigation and interaction]
+  JS --> RULES[Rule-based room matching]
+  JS --> DATA[Embedded sample rooms and schedules]
+  JS <--> LS[(Browser localStorage<br/>booking state)]
+  JS --> QR[Browser camera / QR APIs<br/>optional check-in demo]

@@ -1,0 +1,227 @@
+%PDF-1.4
+1 0 obj
+<< /Type /Catalog /Pages 2 0 R >>
+endobj
+2 0 obj
+<< /Type /Pages /Kids [5 0 R 7 0 R] /Count 2 >>
+endobj
+3 0 obj
+<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>
+endobj
+4 0 obj
+<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold >>
+endobj
+5 0 obj
+<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << /Font << /F1 3 0 R /F2 4 0 R >> >> /Contents 6 0 R >>
+endobj
+6 0 obj
+<< /Length 2977 >>
+stream
+BT
+/F1 10 Tf
+48 748 Td
+/F2 20 Tf
+(RoomIQ | Project Description) Tj
+0 -20 Td
+0 -7 Td
+/F2 13 Tf
+(Finding a suitable place to study at AUI) Tj
+0 -20 Td
+0 -7 Td
+/F1 10 Tf
+(PROBLEM AND USERS) Tj
+0 -14 Td
+0 -7 Td
+/F1 10 Tf
+(Students can spend time searching for an appropriate campus study space, while a room that is) Tj
+0 -14 Td
+(technically available may not fit their activity, group size, or comfort needs. RoomIQ explores) Tj
+0 -14 Td
+(a faster way to discover and reserve a suitable space. Its primary target users are AUI) Tj
+0 -14 Td
+(students looking for a quiet individual study spot or a space for collaborative work.) Tj
+0 -14 Td
+0 -7 Td
+/F1 10 Tf
+(PROPOSED SOLUTION AND MAIN FUNCTIONALITIES) Tj
+0 -14 Td
+0 -7 Td
+/F1 10 Tf
+(The prototype presents a mobile-first flow for entering the app, describing a study need,) Tj
+0 -14 Td
+(exploring sample rooms, checking sample availability, making a reservation, and viewing booking) Tj
+0 -14 Td
+(and profile screens. The matching logic uses request cues and room attributes to suggest a) Tj
+0 -14 Td
+(space. A reservation can be created and managed in the interface; state persists in the current) Tj
+0 -14 Td
+(browser through local storage.) Tj
+0 -14 Td
+0 -7 Td
+/F1 10 Tf
+(TECHNOLOGY STACK) Tj
+0 -14 Td
+0 -7 Td
+/F1 10 Tf
+(The supplied implementation is one standalone HTML file using semantic HTML, CSS, and vanilla) Tj
+0 -14 Td
+(JavaScript. Room and schedule examples are embedded in the page. Browser local storage holds) Tj
+0 -14 Td
+(reservation state. Google Fonts is an optional external style dependency; system font fallbacks) Tj
+0 -14 Td
+(are defined. Camera and QR browser APIs support an optional check-in demonstration where) Tj
+0 -14 Td
+(available.) Tj
+0 -14 Td
+0 -7 Td
+/F1 10 Tf
+(AI INTEGRATION) Tj
+0 -14 Td
+0 -7 Td
+/F1 10 Tf
+(The experience is framed as AI-assisted, but the supplied code implements deterministic,) Tj
+0 -14 Td
+(client-side rules for interpreting requests and matching rooms. It makes no external model/API) Tj
+0 -14 Td
+(call. This is a rule-based recommendation feature, not a deployed AI service.) Tj
+0 -14 Td
+0 -7 Td
+/F1 10 Tf
+(SOFTWARE ARCHITECTURE) Tj
+0 -14 Td
+0 -7 Td
+/F1 10 Tf
+(RoomIQ currently follows a single-page client-side architecture. The browser renders the) Tj
+0 -14 Td
+(interface, runs navigation and matching logic, reads embedded sample data, and persists) Tj
+0 -14 Td
+(bookings locally. The Mermaid diagram in architecture.mmd depicts these implemented components) Tj
+0 -14 Td
+(and their connections. This pattern suits an inexpensive, portable interaction prototype: it is) Tj
+0 -14 Td
+(easy to open and demonstrate without server setup. It cannot coordinate authoritative) Tj
+0 -14 Td
+(availability between users or devices, authenticate users securely, or integrate with campus) Tj
+0 -14 Td
+(booking systems. A production system would need a backend API and shared booking database;) Tj
+0 -14 Td
+(those components are not present in this prototype.) Tj
+0 -14 Td
+0 -7 Td
+ET
+endstream
+endobj
+7 0 obj
+<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << /Font << /F1 3 0 R /F2 4 0 R >> >> /Contents 8 0 R >>
+endobj
+8 0 obj
+<< /Length 2613 >>
+stream
+BT
+/F1 10 Tf
+48 748 Td
+/F2 13 Tf
+(USABILITY TESTING) Tj
+0 -20 Td
+0 -7 Td
+/F1 10 Tf
+(The materials provided do not document completed usability sessions or measured results. A) Tj
+0 -14 Td
+(suitable evaluation is to ask representative AUI students to complete three tasks: find a quiet) Tj
+0 -14 Td
+(individual space, reserve a room for a group at a chosen time, and locate or manage that) Tj
+0 -14 Td
+(booking. Observe task completion, time, errors, and points of confusion, then interview) Tj
+0 -14 Td
+(participants briefly. Report the actual participant count, findings, and resulting changes) Tj
+0 -14 Td
+(after conducting the sessions; this proposal must not be presented as completed testing.) Tj
+0 -14 Td
+0 -7 Td
+/F2 13 Tf
+(CURRENT LIMITATIONS) Tj
+0 -20 Td
+0 -7 Td
+/F1 10 Tf
+(This is a front-end prototype with sample rooms and schedules. Bookings are isolated to one) Tj
+0 -14 Td
+(browser profile and are not authoritative. The files supplied contain no backend source,) Tj
+0 -14 Td
+(server, database, authentication integration, or AI model service. Availability, QR check-in,) Tj
+0 -14 Td
+(and other flows should be treated as demonstration behavior until connected to real campus) Tj
+0 -14 Td
+(services.) Tj
+0 -14 Td
+0 -7 Td
+/F2 13 Tf
+(TEAM CONTRIBUTIONS) Tj
+0 -20 Td
+0 -7 Td
+/F1 10 Tf
+(The supplied project materials do not identify each member?s contribution to the prototype.) Tj
+0 -14 Td
+(Complete the entries below with the team?s verified allocation before submission:) Tj
+0 -14 Td
+0 -7 Td
+/F1 10 Tf
+(? [Team member name]: [verified contribution]) Tj
+0 -14 Td
+0 -7 Td
+/F1 10 Tf
+(? [Team member name]: [verified contribution]) Tj
+0 -14 Td
+0 -7 Td
+/F1 10 Tf
+(? [Team member name]: [verified contribution]) Tj
+0 -14 Td
+0 -7 Td
+/F1 10 Tf
+(? [Team member name]: [verified contribution]) Tj
+0 -14 Td
+0 -7 Td
+/F2 13 Tf
+(REPOSITORY AND DEPLOYMENT) Tj
+0 -20 Td
+0 -7 Td
+/F1 10 Tf
+(The source package is prepared for a Git repository. No public GitHub repository or deployment) Tj
+0 -14 Td
+(URL was supplied or created in this environment. Add the final links after pushing the) Tj
+0 -14 Td
+(repository and publishing the static site, then verify both links are accessible during the) Tj
+0 -14 Td
+(evaluation period.) Tj
+0 -14 Td
+0 -7 Td
+/F2 13 Tf
+(SUBMISSION CHECK) Tj
+0 -20 Td
+0 -7 Td
+/F1 10 Tf
+(Submit one GitHub repository link containing the source, README, and commit history; one) Tj
+0 -14 Td
+(working deployment link; and this two-page PDF. Team members should confirm the contribution) Tj
+0 -14 Td
+(list and ensure the deployed prototype matches the described implementation.) Tj
+0 -14 Td
+0 -7 Td
+ET
+endstream
+endobj
+xref
+0 9
+0000000000 65535 f 
+0000000009 00000 n 
+0000000058 00000 n 
+0000000121 00000 n 
+0000000191 00000 n 
+0000000266 00000 n 
+0000000402 00000 n 
+0000003431 00000 n 
+0000003567 00000 n 
+trailer
+<< /Size 9 /Root 1 0 R >>
+startxref
+6232
+%%EOF
