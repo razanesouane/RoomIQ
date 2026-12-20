@@ -3,4 +3,6 @@ data/bookings.json
 data/roomiq.sqlite
 data/roomiq.sqlite-shm
 data/roomiq.sqlite-wal
-
+data/roomiq-app.sqlite
+data/roomiq-app.sqlite-shm
+data/roomiq-app.sqlite-wal

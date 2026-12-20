@@ -1,38 +1,53 @@
 # RoomIQ
 
-RoomIQ is a mobile-first full-stack campus study-space booking app. A vanilla JavaScript browser UI calls a Node.js HTTP API. Accounts, sessions, and bookings are stored in SQLite. Its room inventory is sample data; it is not connected to AUI's authoritative room system.
+RoomIQ is a campus study-space reservation application. Students create accounts, browse rooms managed by an administrator, and reserve spaces for a date and time. Administrators add and remove rooms and view reservations. Accounts, inventory, sessions, and bookings are stored in SQLite.
 
 ## Run locally
 
-Install Node.js 22.5 or newer. From the project folder, run `npm start` and open `http://localhost:3000`. Create an account, then make a booking. Keep the process running while using the app. Google Fonts and room photos are optional network assets; system font fallbacks are defined. QR camera check-in requires browser camera permission and compatible APIs.
+Requires Node.js 22.5 or newer. In PowerShell from the project folder, run `npm.cmd start`; on macOS/Linux run `npm start`. Then open `http://localhost:3000` (or the port configured in `PORT`).
 
-## What is implemented
+To enable the first administrator account, set `ROOMIQ_ADMIN_EMAIL` to that person's email before starting the server. In PowerShell:
 
-- Responsive browser interface for room exploration, preference-based suggestions, reservations, and profile views.
-- Rule-based client-side room suggestions over the sample inventory.
-- Account registration and sign-in with salted scrypt password hashes and bearer sessions.
-- API endpoints: `GET /api/health`, `GET /api/rooms`, `POST /api/auth/register`, `POST /api/auth/login`, `POST /api/auth/logout`, `GET /api/bookings`, and `PUT /api/bookings`.
-- Server-side booking validation, per-account data scoping, overlap rejection across accounts, and SQLite storage in `data/roomiq.sqlite`.
-- Set `ROOMIQ_DATA_DIR` to choose the database directory. Browser local storage retains the session token and a booking cache; sessions expire after 14 days.
+```powershell
+$env:ROOMIQ_ADMIN_EMAIL="admin@example.edu"
+npm.cmd start
+```
 
-## Architecture
+On macOS/Linux:
 
-RoomIQ uses a client/server architecture. HTML/CSS and vanilla JavaScript render the app and perform rule-based room matching. The Node.js server serves the static frontend, handles account/session and booking API requests, validates reservations, and reads/writes SQLite. See `architecture.mmd`.
+```bash
+ROOMIQ_ADMIN_EMAIL="admin@example.edu" npm start
+```
 
-This pattern separates the interface from account and reservation rules while keeping deployment straightforward as one service. SQLite provides durable relational storage and transactions for a single service instance. The rooms and availability are sample data. Connecting to AUI's actual inventory requires an authorized data feed or API and campus policy validation. A production deployment also needs HTTPS and operational backups.
+Register using that same email. Only that configured email receives administrator access. The admin can add the actual rooms your team is authorized to publish. Student accounts can then create dated bookings and cancel their own upcoming bookings.
 
-## AI integration
+## Features
 
-The UI presents AI-assisted discovery, but request interpretation and recommendations currently use deterministic client-side rules. No model API is called. A future model can suggest rooms while backend validation remains responsible for availability and booking rules.
+- Account creation and sign-in with scrypt password hashing and expiring bearer sessions.
+- Admin-managed room inventory with building, floor, capacity, type, quiet level, and features.
+- Dated reservations with duration and group size validation.
+- Backend overlap checks prevent two users from reserving the same room at the same time.
+- User-scoped booking list and cancellation; admin reservation overview.
+- SQLite database at `data/roomiq-app.sqlite`. Set `ROOMIQ_DATA_DIR` to use a persistent data directory.
+
+## API
+
+- `POST /api/auth/register`, `POST /api/auth/login`, `POST /api/auth/logout`
+- `GET /api/me`
+- `GET /api/rooms` (signed in)
+- `POST /api/rooms` and `DELETE /api/rooms/:id` (administrator only)
+- `GET /api/bookings`, `POST /api/bookings`, `POST /api/bookings/:id/cancel`
+- `GET /api/admin/bookings` (administrator only)
+- `GET /api/health`
+
+## Architecture and limitations
+
+The browser frontend is served by the Node.js backend. It calls JSON API routes for authentication, room inventory, and bookings. The API applies permissions and booking conflict checks and stores records in SQLite. See `architecture.mmd`.
+
+This is a functioning standalone reservation application, but it is not connected to AUI's official room inventory, schedules, authentication, or booking system. An administrator must add verified room records. Do not present a reservation made here as an official campus booking. Connecting to AUI requires authorized access to its system or data feed. The built-in login is RoomIQ account login, not AUI single sign-on. The recommendation feature is rule based, not a model API.
+
+For public deployment, use a Node-capable host, set `ROOMIQ_ADMIN_EMAIL`, and attach persistent storage for the SQLite database. Use HTTPS and maintain backups. GitHub Pages alone cannot run this backend.
 
 ## Usability testing
 
-No completed usability study or results were supplied. Conduct and document task-based sessions with representative students before claiming completed usability testing.
-
-## Deployment
-
-This app needs a Node-capable host; GitHub Pages cannot run the API. Configure `npm start`, expose the assigned port, and attach persistent storage for `data/roomiq.sqlite` (or set `ROOMIQ_DATA_DIR`). Test account creation, sign-in, booking, and cross-account reservation conflicts after deployment. Keep the app and storage available during evaluation.
-
-## Source provenance
-
-`index.html` began as the supplied `RoomIQ_Final_Prototype_V5.html` and is now connected to the Node API. The supplied research materials are under `docs/research/`. The room inventory remains sample data pending an authorized AUI data connection.
+Document real participant sessions, tasks, observations, and changes before reporting usability testing as completed. No validated study results are included here.

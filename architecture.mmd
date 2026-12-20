@@ -1,10 +1,9 @@
 flowchart LR
-  U[Student] --> UI[Browser UI<br/>HTML + CSS]
-  UI --> JS[Vanilla JavaScript<br/>navigation and matching]
-  JS --> API[Node.js HTTP API<br/>server.js]
-  API --> AUTH[Account registration and sign-in<br/>scrypt password hashes]
-  API --> DB[(SQLite database<br/>users, sessions, bookings)]
-  API --> ROOMS[Embedded sample room inventory]
-  JS -->|Bearer session token| API
-  JS -. booking cache .-> LS[(Browser localStorage)]
-  JS --> QR[Browser camera / QR APIs<br/>optional check-in demo]
+  S[Student] --> UI[Responsive web frontend<br/>HTML CSS JavaScript]
+  A[Administrator] --> UI
+  UI --> API[Node.js HTTP API]
+  API --> AUTH[Registration sign-in sessions<br/>scrypt password hashes]
+  API --> PERM[Role checks and booking conflict validation]
+  API --> DB[(SQLite<br/>users rooms bookings sessions)]
+  UI -->|room search, dated bookings, cancellation| API
+  H[Authorized room data entry] -->|admin adds verified inventory| API

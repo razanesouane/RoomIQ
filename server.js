@@ -1,115 +1,50 @@
-const http = require('node:http');
-const fs = require('node:fs');
-const path = require('node:path');
-const crypto = require('node:crypto');
-const { DatabaseSync } = require('node:sqlite');
-const { promisify } = require('node:util');
-const scrypt = promisify(crypto.scrypt);
+const http=require('node:http');
+const fs=require('node:fs');
+const path=require('node:path');
+const crypto=require('node:crypto');
+const {DatabaseSync}=require('node:sqlite');
+const {promisify}=require('node:util');
+const scrypt=promisify(crypto.scrypt);
 
-const root = __dirname;
-const dataDir = process.env.ROOMIQ_DATA_DIR || path.join(root, 'data');
-const port = Number(process.env.PORT || 3000);
-fs.mkdirSync(dataDir, { recursive: true });
-const db = new DatabaseSync(path.join(dataDir, 'roomiq.sqlite'));
-db.exec(`PRAGMA journal_mode = WAL;
-PRAGMA foreign_keys = ON;
-CREATE TABLE IF NOT EXISTS users (
-  id INTEGER PRIMARY KEY AUTOINCREMENT,
-  email TEXT NOT NULL UNIQUE COLLATE NOCASE,
-  name TEXT NOT NULL,
-  salt TEXT NOT NULL,
-  password_hash TEXT NOT NULL,
-  created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
-);
-CREATE TABLE IF NOT EXISTS bookings (
-  id INTEGER PRIMARY KEY,
-  user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
-  room_id TEXT NOT NULL,
-  start_time TEXT NOT NULL,
-  duration INTEGER NOT NULL,
-  people INTEGER NOT NULL,
-  status TEXT NOT NULL CHECK(status IN ('upcoming','checkedin','cancelled','released')),
-  label TEXT NOT NULL,
-  code TEXT NOT NULL,
-  checked_at TEXT
-);
-CREATE INDEX IF NOT EXISTS bookings_room_status ON bookings(room_id,status);
-CREATE INDEX IF NOT EXISTS bookings_user ON bookings(user_id);
-CREATE TABLE IF NOT EXISTS sessions (
-  token_hash TEXT PRIMARY KEY,
-  user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
-  expires_at INTEGER NOT NULL
-);
-`);
-db.prepare('DELETE FROM sessions WHERE expires_at < ?').run(Date.now());
-
-// Demo room inventory only. Replace these records with an authorized AUI room feed before claiming live campus availability.
-const rooms = [
-  {id:'t6-1',name:'ALS 1',building:'Library',floor:'Second floor',capacity:6,type:'table',quiet:2,features:['Table for 6','Wall screen','Whiteboard','6 outlets']},
-  {id:'nook-1',name:'ALS 2',building:'Library',floor:'Second floor',capacity:2,type:'sofa',quiet:3,features:['Cushioned two-seat sofa','Reading lamp','Silent zone']},
-  {id:'arm-1',name:'ALS 3',building:'Library',floor:'Third floor',capacity:1,type:'armchair',quiet:3,features:['Deep armchair','Side table','Silent zone']},
-  {id:'desk-1',name:'ALS 4',building:'Library',floor:'First floor',capacity:1,type:'desk',quiet:3,features:['Single desk','Power outlet','Silent zone']},
-  {id:'pod-1',name:'ALS 5',building:'Library',floor:'First floor',capacity:1,type:'booth',quiet:2,features:['Closed booth','Power outlet','Soundproof']},
-  {id:'t4-1',name:'Room 100',building:'Building B',floor:'Second floor',capacity:4,type:'table',quiet:2,features:['Table for 4','4 outlets','Whiteboard','Daylight']},
-  {id:'h10-1',name:'Room 101',building:'Building B',floor:'Ground floor',capacity:10,type:'table',quiet:1,features:['Long table for 10','Projector','Whiteboard']},
-  {id:'nook-2',name:'Room 102',building:'Building B',floor:'First floor',capacity:2,type:'sofa',quiet:2,features:['Cushioned two-seat sofa','Side table','Quiet zone']},
-  {id:'duo-1',name:'Room 103',building:'Building B8',floor:'First floor',capacity:2,type:'table',quiet:1,features:['Table for 2','2 outlets','Whiteboard']}
-];
-const roomIds = new Set(rooms.map(r => r.id));
-const json = (res, status, value) => { res.writeHead(status, {'content-type':'application/json; charset=utf-8','cache-control':'no-store'}); res.end(JSON.stringify(value)); };
-function body(req){return new Promise((resolve,reject)=>{let raw='';req.on('data',c=>{raw+=c;if(raw.length>1e6){reject(new Error('Request too large'));req.destroy();}});req.on('end',()=>{try{resolve(JSON.parse(raw||'{}'));}catch{reject(new Error('Invalid JSON'));}});});}
-function bearer(req){const m=/^Bearer ([A-Za-z0-9_-]+)$/.exec(req.headers.authorization||'');if(!m)return null;const hash=crypto.createHash('sha256').update(m[1]).digest('hex');return db.prepare('SELECT u.id,u.email,u.name FROM sessions s JOIN users u ON u.id=s.user_id WHERE s.token_hash=? AND s.expires_at>?').get(hash,Date.now())||null;}
-function overlaps(a,ad,b,bd){const m=x=>{const [h,n]=x.split(':').map(Number);return h*60+n;};return m(a)<m(b)+bd&&m(b)<m(a)+ad;}
-function bookingRow(row){return {id:row.id,rid:row.room_id,start:row.start_time,dur:row.duration,people:row.people,status:row.status,label:row.label,code:row.code,owner:row.email,...(row.checked_at?{checkedAt:row.checked_at}:{})};}
-function issueSession(user){const token=crypto.randomBytes(32).toString('base64url');db.prepare('INSERT INTO sessions(token_hash,user_id,expires_at) VALUES(?,?,?)').run(crypto.createHash('sha256').update(token).digest('hex'),user.id,Date.now()+1000*60*60*24*14);return token;}
-function overlapsOtherUsers(userId, booking){return db.prepare("SELECT 1 FROM bookings WHERE user_id<>? AND room_id=? AND status IN ('upcoming','checkedin')").all(userId,booking.rid).some(r=>{const b=db.prepare("SELECT start_time,duration FROM bookings WHERE user_id<>? AND room_id=? AND status IN ('upcoming','checkedin')").all(userId,booking.rid);return b.some(x=>overlaps(booking.start,booking.dur,x.start_time,x.duration));});}
-
-const server=http.createServer(async(req,res)=>{
-  const url=new URL(req.url,'http://localhost');
-  try {
-    if(req.method==='GET'&&url.pathname==='/api/health')return json(res,200,{ok:true,service:'RoomIQ API',database:'SQLite'});
-    if(req.method==='GET'&&url.pathname==='/api/rooms')return json(res,200,rooms);
-    if(req.method==='POST'&&url.pathname==='/api/auth/register'){
-      const x=await body(req),email=String(x.email||'').trim().toLowerCase(),password=String(x.password||'');
-      if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email))return json(res,400,{error:'Enter a valid email address.'});
-      if(password.length<10||password.length>200)return json(res,400,{error:'Choose a password with at least 10 characters.'});
-      const salt=crypto.randomBytes(16).toString('hex'),hash=await scrypt(password,salt,64);
-      const name=email.split('@')[0].replace(/[._-]+/g,' ').replace(/\b\w/g,c=>c.toUpperCase());
-      let user;try{const result=db.prepare('INSERT INTO users(email,name,salt,password_hash) VALUES(?,?,?,?)').run(email,name,salt,hash.toString('hex'));user={id:Number(result.lastInsertRowid),email,name};}catch(e){if(String(e.message).includes('UNIQUE'))return json(res,409,{error:'An account with that email already exists. Sign in instead.'});throw e;}
-      return json(res,201,{token:issueSession(user),user:{email:user.email,name:user.name}});
-    }
-    if(req.method==='POST'&&url.pathname==='/api/auth/login'){
-      const x=await body(req),email=String(x.email||'').trim().toLowerCase(),password=String(x.password||'');
-      const user=db.prepare('SELECT id,email,name,salt,password_hash FROM users WHERE email=?').get(email);
-      if(!user||!crypto.timingSafeEqual(Buffer.from(user.password_hash,'hex'),Buffer.from(await scrypt(password,user.salt,64))))return json(res,401,{error:'Email or password is incorrect.'});
-      return json(res,200,{token:issueSession(user),user:{email:user.email,name:user.name}});
-    }
-    if(req.method==='POST'&&url.pathname==='/api/auth/logout'){
-      const user=bearer(req);if(user)db.prepare('DELETE FROM sessions WHERE token_hash=?').run(crypto.createHash('sha256').update(req.headers.authorization.slice(7)).digest('hex'));return json(res,200,{ok:true});
-    }
-    if(url.pathname.startsWith('/api/bookings')){
-      const user=bearer(req);if(!user)return json(res,401,{error:'Sign in to access bookings.'});
-      if(req.method==='GET'&&url.pathname==='/api/bookings')return json(res,200,db.prepare('SELECT b.*,u.email FROM bookings b JOIN users u ON u.id=b.user_id WHERE b.user_id=? ORDER BY b.start_time').all(user.id).map(bookingRow));
-      if(req.method==='PUT'&&url.pathname==='/api/bookings'){
-        const incoming=await body(req);if(!Array.isArray(incoming)||incoming.length>500)return json(res,400,{error:'Expected a booking array (maximum 500).'});
-        const valid=incoming.every(b=>b&&Number.isSafeInteger(Number(b.id))&&Number(b.id)>0&&roomIds.has(b.rid)&&/^([01]\d|2[0-3]):[0-5]\d$/.test(b.start)&&Number.isInteger(b.dur)&&b.dur>=30&&b.dur<=240&&Number.isInteger(b.people)&&b.people>0&&['upcoming','checkedin','cancelled','released'].includes(b.status)&&typeof b.label==='string'&&typeof b.code==='string');
-        if(!valid)return json(res,400,{error:'One or more booking records are invalid.'});
-        const ids=new Set();for(const b of incoming){if(ids.has(Number(b.id)))return json(res,400,{error:'Duplicate booking id.'});ids.add(Number(b.id));}
-        const active=incoming.filter(b=>b.status==='upcoming'||b.status==='checkedin');
-        for(let i=0;i<active.length;i++)for(let j=i+1;j<active.length;j++)if(active[i].rid===active[j].rid&&overlaps(active[i].start,active[i].dur,active[j].start,active[j].dur))return json(res,409,{error:'That room is already booked for an overlapping time.'});
-        const other=db.prepare("SELECT start_time,duration,room_id FROM bookings WHERE user_id<>? AND status IN ('upcoming','checkedin')").all(user.id);
-        for(const a of active)if(other.some(b=>b.room_id===a.rid&&overlaps(a.start,a.dur,b.start_time,b.duration)))return json(res,409,{error:'That room has already been reserved by another account.'});
-        const existingIds=new Set(db.prepare('SELECT id FROM bookings WHERE user_id=?').all(user.id).map(r=>r.id));
-        if(incoming.some(b=>db.prepare('SELECT 1 FROM bookings WHERE id=? AND user_id<>?').get(Number(b.id),user.id)))return json(res,403,{error:'A booking belongs to another account.'});
-        db.exec('BEGIN IMMEDIATE');try{const del=db.prepare('DELETE FROM bookings WHERE user_id=? AND id=?');for(const id of existingIds)if(!ids.has(id))del.run(user.id,id);const up=db.prepare(`INSERT INTO bookings(id,user_id,room_id,start_time,duration,people,status,label,code,checked_at) VALUES(?,?,?,?,?,?,?,?,?,?) ON CONFLICT(id) DO UPDATE SET room_id=excluded.room_id,start_time=excluded.start_time,duration=excluded.duration,people=excluded.people,status=excluded.status,label=excluded.label,code=excluded.code,checked_at=excluded.checked_at WHERE bookings.user_id=excluded.user_id`);for(const b of incoming)up.run(Number(b.id),user.id,b.rid,b.start,b.dur,b.people,b.status,b.label,b.code,b.checkedAt||null);db.exec('COMMIT');}catch(e){db.exec('ROLLBACK');throw e;}
-        return json(res,200,{ok:true,count:incoming.length});
-      }
-      return json(res,404,{error:'Booking route not found.'});
-    }
-    if(url.pathname.startsWith('/api/'))return json(res,404,{error:'API route not found.'});
-    const pathname=decodeURIComponent(url.pathname==='/'?'/index.html':url.pathname),full=path.resolve(root,'.'+pathname);
-    if(!full.startsWith(root+path.sep))return json(res,403,{error:'Forbidden'});
-    fs.readFile(full,(err,content)=>{if(err)return json(res,404,{error:'Not found'});const ext=path.extname(full),types={'.html':'text/html; charset=utf-8','.css':'text/css; charset=utf-8','.js':'text/javascript; charset=utf-8','.mmd':'text/plain; charset=utf-8','.pdf':'application/pdf'};res.writeHead(200,{'content-type':types[ext]||'application/octet-stream'});res.end(content);});
-  }catch(e){console.error(e);return json(res,500,{error:'Server error.'});}
-});
+const root=__dirname, dataDir=process.env.ROOMIQ_DATA_DIR||path.join(root,'data');
+const port=Number(process.env.PORT||3000), adminEmail=(process.env.ROOMIQ_ADMIN_EMAIL||'').trim().toLowerCase();
+fs.mkdirSync(dataDir,{recursive:true});
+const db=new DatabaseSync(path.join(dataDir,'roomiq-app.sqlite'));
+db.exec(`PRAGMA journal_mode=WAL; PRAGMA foreign_keys=ON;
+CREATE TABLE IF NOT EXISTS users(id TEXT PRIMARY KEY,email TEXT UNIQUE COLLATE NOCASE NOT NULL,name TEXT NOT NULL,salt TEXT NOT NULL,password_hash TEXT NOT NULL,role TEXT NOT NULL DEFAULT 'student',created_at TEXT NOT NULL);
+CREATE TABLE IF NOT EXISTS sessions(token_hash TEXT PRIMARY KEY,user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,expires_at INTEGER NOT NULL);
+CREATE TABLE IF NOT EXISTS rooms(id TEXT PRIMARY KEY,name TEXT NOT NULL,building TEXT NOT NULL,floor TEXT NOT NULL,capacity INTEGER NOT NULL,type TEXT NOT NULL,quiet INTEGER NOT NULL DEFAULT 2,features TEXT NOT NULL DEFAULT '[]',active INTEGER NOT NULL DEFAULT 1,created_at TEXT NOT NULL);
+CREATE TABLE IF NOT EXISTS bookings(id TEXT PRIMARY KEY,user_id TEXT NOT NULL REFERENCES users(id),room_id TEXT NOT NULL REFERENCES rooms(id),booking_date TEXT NOT NULL,start_time TEXT NOT NULL,duration INTEGER NOT NULL,people INTEGER NOT NULL,status TEXT NOT NULL CHECK(status IN('upcoming','cancelled','checkedin')),code TEXT NOT NULL,created_at TEXT NOT NULL);
+CREATE INDEX IF NOT EXISTS booking_room_date ON bookings(room_id,booking_date,status); CREATE INDEX IF NOT EXISTS booking_user_date ON bookings(user_id,booking_date);`);
+if(adminEmail)db.prepare("UPDATE users SET role='admin' WHERE email=?").run(adminEmail);
+db.prepare('DELETE FROM sessions WHERE expires_at<?').run(Date.now());
+const send=(res,status,data)=>{res.writeHead(status,{'content-type':'application/json; charset=utf-8','cache-control':'no-store'});res.end(JSON.stringify(data));};
+const fail=(res,status,error)=>send(res,status,{error});
+function readBody(req){return new Promise((resolve,reject)=>{let s='';req.on('data',c=>{s+=c;if(s.length>1000000){reject(Error('Request too large'));req.destroy();}});req.on('end',()=>{try{resolve(JSON.parse(s||'{}'));}catch{reject(Error('Request body must be valid JSON.'));}});});}
+function id(){return crypto.randomUUID();}
+function issue(user){const token=crypto.randomBytes(32).toString('base64url');db.prepare('INSERT INTO sessions VALUES(?,?,?)').run(crypto.createHash('sha256').update(token).digest('hex'),user.id,Date.now()+14*86400000);return token;}
+function userFor(req){const m=/^Bearer ([\w-]+)$/.exec(req.headers.authorization||'');if(!m)return null;return db.prepare('SELECT u.id,u.email,u.name,u.role FROM sessions s JOIN users u ON u.id=s.user_id WHERE s.token_hash=? AND s.expires_at>?').get(crypto.createHash('sha256').update(m[1]).digest('hex'),Date.now())||null;}
+function overlap(a,ad,b,bd){const min=x=>{const[h,m]=x.split(':').map(Number);return h*60+m;};return min(a)<min(b)+bd&&min(b)<min(a)+ad;}
+function validDate(d){if(!/^\d{4}-\d\d-\d\d$/.test(d))return false;const x=new Date(d+'T00:00:00Z');return !Number.isNaN(x.getTime())&&x.toISOString().slice(0,10)===d;}
+function roomOut(r){return {...r,features:JSON.parse(r.features),active:!!r.active};}
+function bookingOut(b){return {id:b.id,roomId:b.room_id,roomName:b.room_name,building:b.building,bookingDate:b.booking_date,start:b.start_time,duration:b.duration,people:b.people,status:b.status,code:b.code,email:b.email};}
+function listedBookings(where,args){return db.prepare(`SELECT b.*,r.name room_name,r.building,u.email FROM bookings b JOIN rooms r ON r.id=b.room_id JOIN users u ON u.id=b.user_id ${where} ORDER BY b.booking_date,b.start_time`).all(...args).map(bookingOut);}
+const server=http.createServer(async(req,res)=>{const url=new URL(req.url,'http://localhost');try{
+ if(req.method==='GET'&&url.pathname==='/api/health')return send(res,200,{ok:true,service:'RoomIQ',database:'SQLite'});
+ if(req.method==='POST'&&url.pathname==='/api/auth/register'){const x=await readBody(req),email=String(x.email||'').trim().toLowerCase(),password=String(x.password||'');if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email))return fail(res,400,'Enter a valid email address.');if(password.length<10||password.length>200)return fail(res,400,'Password must be at least 10 characters.');const salt=crypto.randomBytes(16).toString('hex'),hash=await scrypt(password,salt,64),name=email.split('@')[0].replace(/[._-]+/g,' ').replace(/\b\w/g,c=>c.toUpperCase()),role=adminEmail&&email===adminEmail?'admin':'student',u={id:id(),email,name,role};try{db.prepare('INSERT INTO users(id,email,name,salt,password_hash,role,created_at) VALUES(?,?,?,?,?,?,?)').run(u.id,email,name,salt,hash.toString('hex'),role,new Date().toISOString());}catch(e){if(String(e.message).includes('UNIQUE'))return fail(res,409,'That email already has an account. Sign in instead.');throw e;}return send(res,201,{token:issue(u),user:u});}
+ if(req.method==='POST'&&url.pathname==='/api/auth/login'){const x=await readBody(req),email=String(x.email||'').trim().toLowerCase(),password=String(x.password||''),u=db.prepare('SELECT id,email,name,role,salt,password_hash FROM users WHERE email=?').get(email);if(!u)return fail(res,401,'Email or password is incorrect.');const hash=await scrypt(password,u.salt,64);if(!crypto.timingSafeEqual(Buffer.from(u.password_hash,'hex'),hash))return fail(res,401,'Email or password is incorrect.');return send(res,200,{token:issue(u),user:{id:u.id,email:u.email,name:u.name,role:u.role}});}
+ if(req.method==='POST'&&url.pathname==='/api/auth/logout'){const m=/^Bearer ([\w-]+)$/.exec(req.headers.authorization||'');if(m)db.prepare('DELETE FROM sessions WHERE token_hash=?').run(crypto.createHash('sha256').update(m[1]).digest('hex'));return send(res,200,{ok:true});}
+ if(url.pathname.startsWith('/api/')){const u=userFor(req);if(!u)return fail(res,401,'Sign in to continue.');
+  if(req.method==='GET'&&url.pathname==='/api/me')return send(res,200,{user:{id:u.id,email:u.email,name:u.name,role:u.role}});
+  if(req.method==='GET'&&url.pathname==='/api/rooms'){const q=String(url.searchParams.get('q')||'').toLowerCase();let rows=db.prepare('SELECT * FROM rooms WHERE active=1 ORDER BY building,name').all().map(roomOut);if(q)rows=rows.filter(r=>(r.name+' '+r.building+' '+r.floor+' '+r.features.join(' ')).toLowerCase().includes(q));return send(res,200,rows);}
+  if(req.method==='POST'&&url.pathname==='/api/rooms'){if(u.role!=='admin')return fail(res,403,'Administrator access required.');const x=await readBody(req);if(!String(x.name||'').trim()||!String(x.building||'').trim()||!String(x.floor||'').trim()||!Number.isInteger(x.capacity)||x.capacity<1||x.capacity>100)return fail(res,400,'Enter room name, building, floor, and capacity.');const r={id:id(),name:String(x.name).trim(),building:String(x.building).trim(),floor:String(x.floor).trim(),capacity:x.capacity,type:String(x.type||'table'),quiet:Math.min(3,Math.max(1,Number(x.quiet)||2)),features:Array.isArray(x.features)?x.features.map(String).slice(0,20):[],active:1};db.prepare('INSERT INTO rooms(id,name,building,floor,capacity,type,quiet,features,active,created_at) VALUES(?,?,?,?,?,?,?,?,1,?)').run(r.id,r.name,r.building,r.floor,r.capacity,r.type,r.quiet,JSON.stringify(r.features),new Date().toISOString());return send(res,201,roomOut(r));}
+  const roomMatch=/^\/api\/rooms\/([\w-]+)$/.exec(url.pathname);if(roomMatch&&req.method==='DELETE'){if(u.role!=='admin')return fail(res,403,'Administrator access required.');const r=db.prepare('SELECT id FROM rooms WHERE id=? AND active=1').get(roomMatch[1]);if(!r)return fail(res,404,'Room not found.');if(db.prepare("SELECT 1 FROM bookings WHERE room_id=? AND status='upcoming' LIMIT 1").get(r.id))return fail(res,409,'Cancel upcoming bookings before removing this room.');db.prepare('UPDATE rooms SET active=0 WHERE id=?').run(r.id);return send(res,200,{ok:true});}
+  if(req.method==='GET'&&url.pathname==='/api/bookings')return send(res,200,listedBookings('WHERE b.user_id=?',[u.id]));
+  if(req.method==='POST'&&url.pathname==='/api/bookings'){const x=await readBody(req),room=db.prepare('SELECT * FROM rooms WHERE id=? AND active=1').get(String(x.roomId||''));if(!room)return fail(res,404,'That room is not available.');const date=String(x.date||''),start=String(x.start||''),duration=Number(x.duration),people=Number(x.people);if(!validDate(date)||date<new Date().toISOString().slice(0,10))return fail(res,400,'Choose a valid date that is today or later.');if(!/^([01]\d|2[0-3]):[0-5]\d$/.test(start)||!Number.isInteger(duration)||duration<30||duration>240||!Number.isInteger(people)||people<1||people>room.capacity)return fail(res,400,'Check the time, duration, and group size.');const startMinutes=Number(start.slice(0,2))*60+Number(start.slice(3));if(startMinutes+duration>1440)return fail(res,400,'Choose a time and duration that fit within the same day.');const conflicts=db.prepare("SELECT start_time,duration FROM bookings WHERE room_id=? AND booking_date=? AND status IN('upcoming','checkedin')").all(room.id,date);if(conflicts.some(b=>overlap(start,duration,b.start_time,b.duration)))return fail(res,409,'That room is already reserved at that time. Choose another time.');const bid=id(),code='RIQ-'+crypto.randomBytes(3).toString('hex').toUpperCase();db.prepare('INSERT INTO bookings(id,user_id,room_id,booking_date,start_time,duration,people,status,code,created_at) VALUES(?,?,?,?,?,?,?,?,?,?)').run(bid,u.id,room.id,date,start,duration,people,'upcoming',code,new Date().toISOString());return send(res,201,{id:bid,roomId:room.id,roomName:room.name,building:room.building,bookingDate:date,start,duration,people,status:'upcoming',code,email:u.email});}
+  const cancelMatch=/^\/api\/bookings\/([\w-]+)\/cancel$/.exec(url.pathname);if(req.method==='POST'&&cancelMatch){const b=db.prepare("SELECT id FROM bookings WHERE id=? AND user_id=? AND status='upcoming'").get(cancelMatch[1],u.id);if(!b)return fail(res,404,'Upcoming booking not found.');db.prepare("UPDATE bookings SET status='cancelled' WHERE id=?").run(b.id);return send(res,200,{ok:true});}
+  if(req.method==='GET'&&url.pathname==='/api/admin/bookings'){if(u.role!=='admin')return fail(res,403,'Administrator access required.');return send(res,200,listedBookings('',[]));}
+  return fail(res,404,'API route not found.');
+ }
+ const target=path.resolve(root,'.'+decodeURIComponent(url.pathname==='/'?'/app.html':url.pathname));if(!target.startsWith(root+path.sep))return fail(res,403,'Forbidden.');fs.readFile(target,(e,data)=>{if(e)return fail(res,404,'Not found.');const ext=path.extname(target),types={'.html':'text/html; charset=utf-8','.css':'text/css; charset=utf-8','.js':'text/javascript; charset=utf-8','.mmd':'text/plain; charset=utf-8'};res.writeHead(200,{'content-type':types[ext]||'application/octet-stream'});res.end(data);});
+ }catch(e){console.error(e);return fail(res,500,'A server error occurred.');}});
 server.listen(port,'0.0.0.0',()=>console.log(`RoomIQ listening on ${port}`));
