@@ -2,7 +2,9 @@ flowchart LR
   U[Student] --> UI[Browser UI<br/>HTML + CSS]
   UI --> JS[Vanilla JavaScript<br/>navigation and matching]
   JS --> API[Node.js HTTP API<br/>server.js]
-  API --> DB[(JSON file<br/>data/bookings.json)]
-  API --> ROOMS[Embedded sample room data]
-  JS -. local fallback cache .-> LS[(Browser localStorage)]
+  API --> AUTH[Account registration and sign-in<br/>scrypt password hashes]
+  API --> DB[(SQLite database<br/>users, sessions, bookings)]
+  API --> ROOMS[Embedded sample room inventory]
+  JS -->|Bearer session token| API
+  JS -. booking cache .-> LS[(Browser localStorage)]
   JS --> QR[Browser camera / QR APIs<br/>optional check-in demo]

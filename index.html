@@ -240,12 +240,12 @@ svg{display:block}
       <p>Find and reserve the right space across AUI campus with a little help from AI.</p>
     </div>
     <div class="lform">
-      <div><h2>Welcome back</h2><p class="sub" style="margin-top:4px">Sign in with your AUI account</p></div>
+      <div><h2>Welcome to RoomIQ</h2><p class="sub" style="margin-top:4px">Sign in or create a student account</p></div>
       <label class="fl">AUI email<input id="email" type="email" placeholder="malak@aui.ma" autocomplete="off"></label>
-      <label class="fl">Password<input id="pass" type="password" placeholder="Enter a demo password" autocomplete="off"></label>
-      <button class="btn" type="button" data-act="login">Continue with AUI <span data-ic="arrow"></span></button>
-      <div class="secure"><span data-ic="lock" style="width:13px"></span>Prototype sign-in · use demo credentials</div>
-      <button class="link" type="button" data-act="signinhelp" style="text-decoration:underline;align-self:center">Need help signing in?</button>
+      <label class="fl">Password<input id="pass" type="password" placeholder="At least 10 characters" autocomplete="current-password"></label>
+      <button class="btn" type="button" data-act="login">Sign in <span data-ic="arrow"></span></button>
+      <button class="btn sec" type="button" data-act="register">Create account</button>
+      <div class="secure"><span data-ic="lock" style="width:13px"></span>Passwords are stored as salted hashes</div>
     </div>
   </section>
 
@@ -857,8 +857,8 @@ var ACT_FN = {
   alertAdd:function(a){ S.alerts[a]=true; closeSheet(); RENDER.alerts(); toast("Alert added"); },
   saveProfile:function(){ var n=$("editName").value.trim(); if(n) S.full=n; back(); toast("Profile updated"); },
   signout:function(){ sheet('<h2>Sign out?</h2><p class="sub" style="margin:0">You can sign back in with your AUI account.</p><button class="btn danger" type="button" data-act="doSignout">Sign out</button><button class="btn sec" type="button" data-act="close">Stay signed in</button>'); },
-  doSignout:function(){ clearTimers(); closeSheet(); $("pass").value=""; S.a=null; S.res=null; S.last=null; S.openId=null; go("login",true); },
-  signinhelp:function(){ toast("Demo only: use any nonempty test password, not your real password"); }
+  doSignout:function(){clearTimers();closeSheet();api("/api/auth/logout",{method:"POST",body:"{}"}).catch(function(){});authToken="";localStorage.removeItem("roomiq-token-v1");$("pass").value="";S.a=null;S.res=null;S.last=null;S.openId=null;S.bookings=[];go("login",true);},
+  signinhelp:function(){toast("Use the email and password for your RoomIQ account");}
 };
 document.addEventListener("click",function(e){
   var t;
@@ -885,11 +885,14 @@ function reserved(r){return S.bookings.some(function(b){return b.rid===r.id&&act
 function searchable(r){return !reserved(r) && SLOTS.some(function(t){return available(r,t,60);});}
 S.bookings=[]; S.past=[]; S.email="";
 try{S.bookings=JSON.parse(localStorage.getItem("roomiq-bookings-v3")||"[]");}catch(e){}
-function persist(){try{localStorage.setItem("roomiq-bookings-v3",JSON.stringify(S.bookings));}catch(e){} fetch("/api/bookings",{method:"PUT",headers:{"content-type":"application/json"},body:JSON.stringify(S.bookings)}).then(function(r){if(!r.ok)return r.json().then(function(x){throw new Error(x.error||"Save failed")});return r.json()}).catch(function(e){toast("Backend save failed: "+e.message);});}
-fetch("/api/bookings").then(function(r){if(!r.ok)throw new Error("API unavailable");return r.json()}).then(function(rows){if(Array.isArray(rows)){S.bookings=rows;try{localStorage.setItem("roomiq-bookings-v3",JSON.stringify(rows));}catch(e){}}}).catch(function(){toast("Backend unavailable; using this browser's saved demo data");});
+var authToken=localStorage.getItem("roomiq-token-v1")||"";
+function api(path,options){options=options||{};options.headers=Object.assign({"content-type":"application/json"},options.headers||{});if(authToken)options.headers.Authorization="Bearer "+authToken;return fetch(path,options).then(function(r){return r.json().catch(function(){return {}}).then(function(v){if(!r.ok)throw new Error(v.error||"Request failed");return v;});});}
+function persist(){try{localStorage.setItem("roomiq-bookings-v3",JSON.stringify(S.bookings));}catch(e){}if(!authToken)return;api("/api/bookings",{method:"PUT",body:JSON.stringify(S.bookings)}).catch(function(e){toast("Booking was not saved: "+e.message);});}
 var oldConfirm=confirmBooking; confirmBooking=function(){oldConfirm();persist();};
 ["doCancel","doRelease","checkin","late"].forEach(function(k){var old=ACT_FN[k];ACT_FN[k]=function(a){old(a);persist();};});
-ACT_FN.login=function(){var email=$("email").value.trim().toLowerCase();if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)){toast("Enter a valid email address");$("email").focus();return;}if(!$("pass").value){toast("Enter a demo password");return;}S.email=email;S.full=email.split("@")[0].replace(/[._-]+/g," ").replace(/\b\w/g,function(c){return c.toUpperCase();});S.groups=[];S.tab="upcoming";go("home",true);};
+function authenticate(mode){var email=$("email").value.trim().toLowerCase(),password=$("pass").value;if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)){toast("Enter a valid email address");$("email").focus();return;}if(!password){toast("Enter your password");return;}api("/api/auth/"+mode,{method:"POST",body:JSON.stringify({email:email,password:password})}).then(function(result){authToken=result.token;localStorage.setItem("roomiq-token-v1",authToken);S.email=result.user.email;S.full=result.user.name;return api("/api/bookings");}).then(function(rows){S.bookings=rows;try{localStorage.setItem("roomiq-bookings-v3",JSON.stringify(rows));}catch(e){}S.groups=[];S.tab="upcoming";go("home",true);}).catch(function(e){toast(e.message);});}
+ACT_FN.login=function(){authenticate("login");};
+ACT_FN.register=function(){authenticate("register");};
 ACT_FN.shareLast=function(){ACT_FN.share(S.last);};
 ACT_FN.share=function(id){var b=bk(+id);if(!b||b.people<2)return;S.openId=b.id;sheet('<h2>Share your study session</h2><p class="sub">Invite up to '+(b.people-1)+' teammates.</p><label class="fl">Teammate emails (comma separated)<input id="inviteEmails" type="text" placeholder="friend@aui.ma"></label><button class="btn" data-act="invite">Open email invitation</button><button class="btn sec" data-act="copyBooking">Copy booking details</button><button class="btn text" data-act="close">Close</button>');};
 function shareText(b){return "RoomIQ study session: "+byId(b.rid).name+" — "+loc(byId(b.rid))+" — Today "+b.start+"–"+addMin(b.start,b.dur)+". Booking reference: "+b.code;}

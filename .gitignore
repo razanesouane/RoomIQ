@@ -1,3 +1,6 @@
 node_modules/
 data/bookings.json
+data/roomiq.sqlite
+data/roomiq.sqlite-shm
+data/roomiq.sqlite-wal
 
