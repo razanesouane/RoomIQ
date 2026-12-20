@@ -34,7 +34,7 @@ See `RoomIQ_Project_Description.pdf` for the two-page project description. Confi
 
 ## Deployment
 
-This static page can be hosted on GitHub Pages or another static host. Deployment is not configured in this local package. Once the repository is pushed, enable GitHub Pages for the main branch root (Settings → Pages → Deploy from a branch → `main` → `/ (root)`). The resulting URL will typically be `https://<owner>.github.io/<repository>/`. Test it in a signed-out/private browser and retain access through the evaluation period.
+This full-stack app needs a Node-capable host (for example, Render, Railway, or a VPS); GitHub Pages alone cannot run the API. Configure the host to run `npm start`, expose its assigned port, and attach persistent storage for `data/bookings.json` (or set `ROOMIQ_DATA_DIR`). After pushing, connect the repository in the host dashboard and deploy the `main` branch. Test `/api/health`, create/read a booking, and open the app in a private browser. Keep the deployment and persistent data available through evaluation.
 
 ## Source provenance
 
