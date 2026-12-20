@@ -1,6 +1,6 @@
 # RoomIQ
 
-RoomIQ is a campus study-space reservation application. Students create accounts, browse rooms managed by an administrator, and reserve spaces for a date and time. Administrators add and remove rooms and view reservations. Accounts, inventory, sessions, and bookings are stored in SQLite.
+RoomIQ is a polished, responsive campus study-space reservation application with a photographic study-space hero background. Students create accounts, browse rooms managed by an administrator, and reserve spaces for a date and time. Administrators add and remove rooms and view reservations. Accounts, inventory, sessions, and bookings are stored in SQLite.
 
 ## Run locally
 
@@ -42,7 +42,7 @@ Register using that same email. Only that configured email receives administrato
 
 ## Architecture and limitations
 
-The browser frontend is served by the Node.js backend. It calls JSON API routes for authentication, room inventory, and bookings. The API applies permissions and booking conflict checks and stores records in SQLite. See `architecture.mmd`.
+The browser frontend in `app.html` is served by the Node.js backend. It uses the local hero image at `assets/study-space.jpg` and calls JSON API routes for authentication, room inventory, and bookings. The API applies permissions and booking conflict checks and stores records in SQLite. See `architecture.mmd`.
 
 This is a functioning standalone reservation application, but it is not connected to AUI's official room inventory, schedules, authentication, or booking system. An administrator must add verified room records. Do not present a reservation made here as an official campus booking. Connecting to AUI requires authorized access to its system or data feed. The built-in login is RoomIQ account login, not AUI single sign-on. The recommendation feature is rule based, not a model API.
 

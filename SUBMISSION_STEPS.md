@@ -2,11 +2,11 @@
 
 ## Prepared locally
 
-- Complete provided prototype as `index.html`, with a Node.js API in `server.js` and shared demo booking storage in `data/bookings.json`.
+- Responsive RoomIQ frontend in `app.html`, local hero image in `assets/`, and Node.js API with SQLite storage.
 - README and architecture diagram matching the supplied implementation.
-- Two-page project description PDF.
+- Project description PDF is pending; the team said it will prepare this file.
 - Supplied research documents under `docs/research/`.
-- Initial Git commit, ready for a remote.
+- Git repository with commit history.
 
 ## Before the team submits
 
@@ -19,7 +19,7 @@
    git push -u origin main
    ```
 
-4. Deploy on a Node-capable host. Configure `npm start`, the host port, and a persistent volume for `data/bookings.json` (or set `ROOMIQ_DATA_DIR`). GitHub Pages cannot host this backend. Test `/api/health`, then create and read a booking from the deployed app.
+4. Deploy on a Node-capable host. Set `ROOMIQ_ADMIN_EMAIL`, configure `npm start`, the host port, and persistent storage for `data/roomiq-app.sqlite` (or set `ROOMIQ_DATA_DIR`). GitHub Pages cannot host this backend. Test account creation, room entry, booking, cancellation, and `/api/health` on the deployed app.
 5. Confirm repository visibility/access and the deployment URL remain available throughout evaluation.
 6. Fill the verified team contributions in the PDF, then submit the GitHub repository link, deployment link, and PDF. Only one team member needs to submit.
 
