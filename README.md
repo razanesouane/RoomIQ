@@ -1,22 +1,24 @@
 # RoomIQ
 
-RoomIQ is a mobile-first prototype for helping AUI students find and reserve suitable campus study spaces. This repository currently contains a static, browser-side prototype; it is not connected to a production booking service or backend.
+RoomIQ is a mobile-first full-stack demonstration prototype for helping AUI students find and reserve suitable campus study spaces. A vanilla JavaScript browser UI calls a Node.js HTTP API. The API persists booking records to a JSON file.
 
 ## Run locally
 
-Open `index.html` in a modern browser. Google Fonts requires internet access; system fonts are used as fallback. Bookings are saved in that browser's local storage and are not shared with other users or devices. The QR check-in demo requires browser camera permission and compatible browser APIs.
+Install Node.js 18 or newer, then run `npm start` and open `http://localhost:3000`. Keep the process running while using the app. Google Fonts and room photos require internet access; system font fallbacks are available. The QR camera feature requires browser camera permission and compatible browser APIs.
 
 ## What is implemented
 
 - A responsive phone-sized interface for account entry, room exploration, preference-based room suggestions, reservations, and profile/preferences views.
 - In-page JavaScript applies rules to match a request to sample rooms and availability.
-- Reservation state is stored in browser local storage (`roomiq-bookings-v3`). Sample rooms and schedules are embedded in the page.
+- Node API endpoints: `GET /api/health`, `GET /api/rooms`, `GET /api/bookings`, and `PUT /api/bookings`.
+- The backend validates booking records and overlapping active reservations, then stores shared records in `data/bookings.json`. Set `ROOMIQ_DATA_DIR` to choose another data directory.
+- Browser local storage is a fallback cache. The app does not yet implement real authentication or per-user authorization.
 
 ## Architecture
 
-The current implementation is a single-page client-side application: HTML provides screen structure, CSS provides styling, and vanilla JavaScript manages navigation, sample data, matching, and booking state. Browser local storage persists reservations. There is no server, API, database, authentication provider, or external AI model integration in this prototype. See `architecture.mmd`.
+The implementation uses a small client/server architecture. HTML/CSS and vanilla JavaScript render the UI and perform request matching. A Node.js HTTP server serves the static app and exposes a JSON API. The API validates booking writes and persists records to a JSON file. See `architecture.mmd`.
 
-This simple client-side pattern fits a low-cost interactive prototype because it runs as a static file and makes the user journey easy to demonstrate. It cannot provide authoritative shared availability, secure identity, cross-device synchronization, or reliable production booking; those require a backend and integration with AUI room systems.
+This small client/server pattern separates interaction from shared booking state while keeping the prototype easy to run and deploy as one service. The JSON-file store suits a demonstration, but is not appropriate for concurrent production traffic or durable multi-instance hosting. Production use needs a database, secure authentication/authorization, and integration with authoritative AUI room systems.
 
 ## AI integration
 

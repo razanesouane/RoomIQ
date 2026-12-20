@@ -885,7 +885,8 @@ function reserved(r){return S.bookings.some(function(b){return b.rid===r.id&&act
 function searchable(r){return !reserved(r) && SLOTS.some(function(t){return available(r,t,60);});}
 S.bookings=[]; S.past=[]; S.email="";
 try{S.bookings=JSON.parse(localStorage.getItem("roomiq-bookings-v3")||"[]");}catch(e){}
-function persist(){try{localStorage.setItem("roomiq-bookings-v3",JSON.stringify(S.bookings));}catch(e){}}
+function persist(){try{localStorage.setItem("roomiq-bookings-v3",JSON.stringify(S.bookings));}catch(e){} fetch("/api/bookings",{method:"PUT",headers:{"content-type":"application/json"},body:JSON.stringify(S.bookings)}).then(function(r){if(!r.ok)return r.json().then(function(x){throw new Error(x.error||"Save failed")});return r.json()}).catch(function(e){toast("Backend save failed: "+e.message);});}
+fetch("/api/bookings").then(function(r){if(!r.ok)throw new Error("API unavailable");return r.json()}).then(function(rows){if(Array.isArray(rows)){S.bookings=rows;try{localStorage.setItem("roomiq-bookings-v3",JSON.stringify(rows));}catch(e){}}}).catch(function(){toast("Backend unavailable; using this browser's saved demo data");});
 var oldConfirm=confirmBooking; confirmBooking=function(){oldConfirm();persist();};
 ["doCancel","doRelease","checkin","late"].forEach(function(k){var old=ACT_FN[k];ACT_FN[k]=function(a){old(a);persist();};});
 ACT_FN.login=function(){var email=$("email").value.trim().toLowerCase();if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)){toast("Enter a valid email address");$("email").focus();return;}if(!$("pass").value){toast("Enter a demo password");return;}S.email=email;S.full=email.split("@")[0].replace(/[._-]+/g," ").replace(/\b\w/g,function(c){return c.toUpperCase();});S.groups=[];S.tab="upcoming";go("home",true);};
